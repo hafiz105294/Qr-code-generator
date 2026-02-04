@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Code Neon</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+:root { --border-size: 4px; }
+
+* {
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+}
+
+body {
+    background: #050505;
+    color: white;
+    height: 100vh;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.main-card {
+    background: #111;
+    padding: 30px;
+    border-radius: 20px;
+    width: 320px;
+    text-align: center;
+}
+
+h2 {
+    margin-top: 0;
+    color: #00ffcc;
+    letter-spacing: 2px;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #333;
+    background: #222;
+    color: white;
+    margin-bottom: 15px;
+}
+
+.btn {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 6px;
+}
+
+.btn-gen { background: #00ffcc; color: #000; }
+.btn-dl { background: red; color: white; display: none; }
+
+.qr-wrapper {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    margin: 20px auto;
+    display: none;
+    padding: var(--border-size);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.qr-wrapper::before {
+    content: '';
+    position: absolute;
+    width: 150%;
+    height: 150%;
+    background: conic-gradient(red, lime, blue, red);
+    left: -25%;
+    top: -25%;
+    animation: spin 3s linear infinite;
+}
+
+.qr-wrapper::after {
+    content: '';
+    position: absolute;
+    inset: var(--border-size);
+    background: white;
+    border-radius: 10px;
+    z-index: 1;
+}
+
+#qrcode {
+    position: relative;
+    z-index: 2;
+    padding: 10px;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.toast {
+    position: fixed;
+    top: 25px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-20px);
+    background: #111;
+    padding: 14px 26px;
+    border-radius: 14px;
+    border: 1px solid #00ffcc;
+    box-shadow: 0 0 25px rgba(0,255,204,.6);
+    color: #00ffcc;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: .4s ease;
+    z-index: 9999;
+}
+
+.toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+.toast.error {
+    color: #ff4d4d;
+    text-align: center;
+    border-color: #ff4d4d;
+    box-shadow: 0 0 25px rgba(255,77,77,.6);
+}
+
+.modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.6);
+    backdrop-filter: blur(6px);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 9998;
+}
+
+.modal-box {
+    background: #111;
+    border-radius: 18px;
+    padding: 25px;
+    width: 300px;
+    text-align: center;
+    border: 1px solid #00ffcc;
+    box-shadow: 0 0 30px rgba(0,255,204,.5);
+}
+
+.modal-box h3 {
+    margin-top: 0;
+    color: #00ffcc;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.modal-actions button {
+    flex: 1;
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.btn-cancel {
+    background: #333;
+    color: white;
+}
+
+.btn-ok {
+    background: #00ffcc;
+    color: #000;
+}
+</style>
+</head>
+
+<body>
+
+<div class="main-card">
+    <h2>QR NEON</h2>
+    <input type="text" id="text-input" placeholder="Masukkan link / teks">
+
+    <button class="btn btn-gen" onclick="generate()">GENERATE</button>
+
+    <div class="qr-wrapper" id="wrapper">
+        <div id="qrcode"></div>
+    </div>
+
+    <button class="btn btn-dl" id="dl-btn" onclick="openModal()">DOWNLOAD PNG</button>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<div id="modal" class="modal">
+    <div class="modal-box">
+        <h3>Download QR?</h3>
+        <p>File akan disimpan sebagai PNG.</p>
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeModal()">Batal</button>
+            <button class="btn-ok" onclick="confirmDownload()">Download</button>
+        </div>
+    </div>
+</div>
+
+<script>
+function showToast(msg, type = "success") {
+    const toast = document.getElementById("toast");
+    toast.textContent = msg;
+    toast.className = "toast show";
+    if (type === "error") toast.classList.add("error");
+
+    setTimeout(() => toast.classList.remove("show"), 2500);
+}
+
+function generate() {
+    const text = document.getElementById("text-input").value.trim();
+    const qrDiv = document.getElementById("qrcode");
+
+    if (!text) {
+        showToast("Tolong jangan biarkan input kosong seperti dompet saya🗿", "error");
+        return;
+    }
+
+    qrDiv.innerHTML = "";
+    new QRCode(qrDiv, {
+        text,
+        width: 200,
+        height: 200,
+        correctLevel: QRCode.CorrectLevel.H
+    });
+
+    document.getElementById("wrapper").style.display = "block";
+    document.getElementById("dl-btn").style.display = "block";
+    showToast("QR berhasil dibuat 🚀");
+}
+
+function openModal() {
+    document.getElementById("modal").style.display = "flex";
+}
+
+function closeModal() {
+    document.getElementById("modal").style.display = "none";
+}
+
+function confirmDownload() {
+    closeModal();
+
+    const qrDiv = document.getElementById("qrcode");
+    const canvas = qrDiv.querySelector("canvas");
+    const img = qrDiv.querySelector("img");
+
+    const dataURL = canvas ? canvas.toDataURL("image/png") : img?.src;
+    if (!dataURL) {
+        showToast("QR belum ada 😹", "error");
+        return;
+    }
+
+    const a = document.createElement("a");
+    a.href = dataURL;
+    a.download = "qr_code.png";
+    a.click();
+
+    showToast("QR berhasil di-download 💾");
+}
+</script>
+
+</body>
+</html>
